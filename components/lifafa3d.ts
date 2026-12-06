@@ -179,7 +179,9 @@ function tbFlap(sign) {
   return f;
 }
 const top = tbFlap(1), bot = tbFlap(-1);
-const Z_TB = 2.2; const A_TB = solveRamp(top, 6, Z_TB);
+const Z_TB = 2.05; const A_TB = solveRamp(top, 6, Z_TB);
+// the bottom flap folds second, so it rests one board thickness above the top flap where they overlap (no z-fighting)
+const A_BT = solveRamp(bot, 6, Z_TB + TH + 0.03);
 
 // left flap, with the real slit cut through it
 const slitHole = (() => {
@@ -268,6 +270,7 @@ const sachet = (() => {
 })();
 env.add(sachet);
 const SACHET_Z = TH / 2 + 0.8;
+sachet.scale.z = 0.75; // the foil pack fits between the panel and the top flap, with no overlap
 
 // ---------- timeline ----------
 const STEPS = [
@@ -282,7 +285,7 @@ function pose(t) {
   sachet.position.set(off.x, off.y, SACHET_Z + (1 - seg(t, 0, 0.10)) * 38);
   const pt = seg(t, 0.10, 0.24), pb = seg(t, 0.15, 0.30);
   top.apply(top.centreline(u => pt * ((Math.PI - A_TB) * cr(u, 0) + A_TB * sm(u, CREASE, 6))));
-  bot.apply(bot.centreline(u => pb * ((Math.PI - A_TB) * cr(u, 0) + A_TB * sm(u, CREASE, 6))));
+  bot.apply(bot.centreline(u => pb * ((Math.PI - A_BT) * cr(u, 0) + A_BT * sm(u, CREASE, 6))));
   // left flap: folds over, then bows up while the right flap is tucked (the slit zone stays straight)
   const pl = seg(t, 0.32, 0.50);
   const bow = 0.13 * seg(t, 0.60, 0.70) * (1 - seg(t, 0.80, 0.90));
@@ -382,6 +385,8 @@ return {
   goStep(i) { target = STEPS[i].end; playing = false; },
   setVariant,
   // a frozen copy of the closed pack (own geometry, shared paper materials) for use in other scenes, e.g. the 10-pack box
+  // the live folding pack, for use in another scene (e.g. the home tile): poseAt(t) folds it, 0 = open dieline, 0.9 = closed
+  live: () => env, poseAt(t) { pose(t); }, materials: () => ({ matIn, matOut, edgeMat }),
   snapshot() { pose(0.9); const g = env.clone(true); g.traverse((o) => { if (o.isMesh) o.geometry = o.geometry.clone(); }); return g; },
   isPlaying: () => playing,
   dispose() { stop(); ro.disconnect(); renderer.dispose(); canvas.remove(); },
